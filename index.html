@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d1c">
+  <title>Starfall — A Tiny Arcade Game</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+      background: #090d1c;
+      color: #f4f4ff;
+      font-synthesis: none;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 28px 16px;
+      background:
+        radial-gradient(ellipse at 50% 0%, rgba(52, 48, 125, .32), transparent 55%),
+        #090d1c;
+    }
+
+    .game-shell {
+      width: min(100%, 900px);
+    }
+
+    .topbar, .game-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .topbar { margin-bottom: 14px; }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      border: 1px solid rgba(161, 148, 255, .35);
+      border-radius: 13px;
+      background: rgba(130, 112, 255, .12);
+      color: #b6aaff;
+      font-size: 21px;
+      box-shadow: 0 0 24px rgba(125, 103, 255, .12);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    .subtitle {
+      margin: 4px 0 0;
+      color: #8d94b3;
+      font-size: .78rem;
+    }
+
+    .hud {
+      display: flex;
+      gap: 10px;
+    }
+
+    .stat {
+      min-width: 82px;
+      padding: 9px 13px;
+      border: 1px solid #252b49;
+      border-radius: 12px;
+      background: rgba(17, 22, 43, .86);
+      text-align: center;
+    }
+
+    .stat-label {
+      display: block;
+      margin-bottom: 3px;
+      color: #8991b1;
+      font-size: .63rem;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+
+    .stat-value {
+      color: #f5f2ff;
+      font-size: 1.05rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-value.score { color: #8ef3d0; }
+    .stat-value.lives { color: #ff91b5; letter-spacing: .12em; }
+
+    .game-frame {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid #30365b;
+      border-radius: 18px;
+      background: #0c1022;
+      box-shadow: 0 25px 80px rgba(0, 0, 0, .38), 0 0 45px rgba(96, 83, 255, .09);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 3 / 2;
+      touch-action: none;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: rgba(7, 10, 25, .66);
+      backdrop-filter: blur(7px);
+    }
+
+    .overlay[hidden] { display: none; }
+
+    .card {
+      width: min(100%, 360px);
+      padding: 30px;
+      border: 1px solid rgba(156, 147, 255, .28);
+      border-radius: 20px;
+      background: rgba(17, 21, 43, .94);
+      text-align: center;
+      box-shadow: 0 18px 55px rgba(0, 0, 0, .35);
+    }
+
+    .card-icon {
+      margin: 0 0 8px;
+      color: #a99bff;
+      font-size: 2rem;
+    }
+
+    .card h2 {
+      margin: 0;
+      font-size: 1.6rem;
+      letter-spacing: .02em;
+    }
+
+    .card p {
+      margin: 10px 0 22px;
+      color: #a3a9c5;
+      line-height: 1.55;
+      font-size: .9rem;
+    }
+
+    button {
+      min-height: 44px;
+      padding: 0 22px;
+      border: 0;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #9d8aff, #7465ee);
+      color: white;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 7px 22px rgba(117, 101, 238, .24);
+      transition: transform .15s ease, filter .15s ease;
+    }
+
+    button:hover { filter: brightness(1.12); transform: translateY(-1px); }
+    button:focus-visible { outline: 3px solid #c6bdff; outline-offset: 3px; }
+
+    .game-footer {
+      margin-top: 13px;
+      color: #838aa7;
+      font-size: .78rem;
+    }
+
+    .controls-hint { display: flex; flex-wrap: wrap; gap: 12px; }
+    .key {
+      display: inline-block;
+      min-width: 23px;
+      padding: 3px 6px;
+      border: 1px solid #343a5c;
+      border-radius: 5px;
+      background: #151a32;
+      color: #c4c9e2;
+      text-align: center;
+      font-size: .68rem;
+    }
+
+    #pause-button {
+      min-height: 34px;
+      padding: 0 12px;
+      border: 1px solid #343a5c;
+      background: #151a32;
+      color: #c4c9e2;
+      font-size: .75rem;
+      box-shadow: none;
+    }
+
+    @media (max-width: 560px) {
+      body { padding: 18px 12px; }
+      .topbar { align-items: flex-start; flex-direction: column; }
+      .hud { width: 100%; }
+      .stat { flex: 1; min-width: 0; }
+      .game-frame { border-radius: 13px; }
+      .game-footer { align-items: flex-start; flex-direction: column; }
+      .card { padding: 24px 18px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">✦</div>
+        <div>
+          <h1>Starfall</h1>
+          <p class="subtitle">A tiny journey through the night sky</p>
+        </div>
+      </div>
+      <section class="hud" aria-label="Game status">
+        <div class="stat">
+          <span class="stat-label">Score</span>
+          <span class="stat-value score" id="score">0000</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Lives</span>
+          <span class="stat-value lives" id="lives">♥ ♥ ♥</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Best</span>
+          <span class="stat-value" id="best">0000</span>
+        </div>
+      </section>
+    </header>
+
+    <section class="game-frame" aria-label="Starfall game">
+      <canvas id="game" width="900" height="600" aria-label="Move the ship to collect stars and avoid meteors"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="card">
+          <p class="card-icon" aria-hidden="true">✦</p>
+          <h2 id="overlay-title">Ready, stargazer?</h2>
+          <p id="overlay-copy">Collect the glowing stars and dodge the meteors. How long can you last?</p>
+          <button id="start-button" type="button">Start game</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="game-footer">
+      <div class="controls-hint">
+        <span><span class="key">←</span> <span class="key">→</span> or <span class="key">A</span> <span class="key">D</span> move</span>
+        <span><span class="key">P</span> pause</span>
+        <span>Touch and drag on mobile</span>
+      </div>
+      <button id="pause-button" type="button" aria-label="Pause game">Pause</button>
+    </footer>
+  </main>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById("game");
+      const ctx = canvas.getContext("2d");
+      const scoreElement = document.getElementById("score");
+      const livesElement = document.getElementById("lives");
+      const bestElement = document.getElementById("best");
+      const overlay = document.getElementById("overlay");
+      const overlayTitle = document.getElementById("overlay-title");
+      const overlayCopy = document.getElementById("overlay-copy");
+      const startButton = document.getElementById("start-button");
+      const pauseButton = document.getElementById("pause-button");
+
+      const width = canvas.width;
+      const height = canvas.height;
+      const keys = new Set();
+      const stars = Array.from({ length: 95 }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        radius: Math.random() * 1.7 + 0.4,
+        alpha: Math.random() * 0.55 + 0.2
+      }));
+      const player = { x: width / 2, y: height - 66, radius: 19, speed: 390 };
+      let objects = [];
+      let particles = [];
+      let score = 0;
+      let lives = 3;
+      let best = 0;
+      let elapsed = 0;
+      let spawnTimer = 0;
+      let lastTime = 0;
+      let mode = "ready";
+      let invulnerable = 0;
+      let pointerX = null;
+
+      function formatScore(value) {
+        return String(value).padStart(4, "0");
+      }
+
+      function updateHud() {
+        scoreElement.textContent = formatScore(score);
+        bestElement.textContent = formatScore(best);
+        livesElement.textContent = Array.from({ length: 3 }, (_, index) => index < lives ? "♥" : "♡").join(" ");
+      }
+
+      function startGame() {
+        score = 0;
+        lives = 3;
+        elapsed = 0;
+        spawnTimer = 0.4;
+        invulnerable = 0;
+        objects = [];
+        particles = [];
+        player.x = width / 2;
+        pointerX = null;
+        mode = "playing";
+        overlay.hidden = true;
+        pauseButton.textContent = "Pause";
+        updateHud();
+      }
+
+      function setPaused(paused) {
+        if (paused && mode === "playing") {
+          mode = "paused";
+          showOverlay("Paused", "Take a breather. Your cosmic run is waiting.", "Resume game");
+          pauseButton.textContent = "Resume";
+        } else if (!paused && mode === "paused") {
+          mode = "playing";
+          overlay.hidden = true;
+          pauseButton.textContent = "Pause";
+        }
+      }
+
+      function showOverlay(title, copy, buttonText) {
+        overlayTitle.textContent = title;
+        overlayCopy.textContent = copy;
+        startButton.textContent = buttonText;
+        overlay.hidden = false;
+      }
+
+      function finishGame() {
+        mode = "over";
+        best = Math.max(best, score);
+        updateHud();
+        showOverlay("The night is yours", `You collected ${score} star${score === 1 ? "" : "s"}. Ready for another run?`, "Play again");
+      }
+
+      function spawnObject() {
+        const isStar = Math.random() < 0.62;
+        const radius = isStar ? 12 : 17 + Math.random() * 8;
+        objects.push({
+          x: radius + Math.random() * (width - radius * 2),
+          y: -radius,
+          radius,
+          type: isStar ? "star" : "meteor",
+          speed: (isStar ? 145 : 175) + Math.random() * 70 + Math.min(elapsed * 3, 110),
+          rotation: Math.random() * Math.PI * 2,
+          spin: (Math.random() - 0.5) * 2.5
+        });
+      }
+
+      function burst(x, y, color) {
+        for (let i = 0; i < 12; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 45 + Math.random() * 150;
+          particles.push({
+            x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: 0.55 + Math.random() * 0.35,
+            color
+          });
+        }
+      }
+
+      function update(delta) {
+        elapsed += delta;
+        invulnerable = Math.max(0, invulnerable - delta);
+        spawnTimer -= delta;
+        if (spawnTimer <= 0) {
+          spawnObject();
+          spawnTimer = Math.max(0.32, 0.82 - elapsed * 0.008) + Math.random() * 0.22;
+        }
+
+        const direction = (keys.has("ArrowRight") || keys.has("d") || keys.has("D") ? 1 : 0)
+          - (keys.has("ArrowLeft") || keys.has("a") || keys.has("A") ? 1 : 0);
+        if (pointerX !== null) {
+          player.x += (pointerX - player.x) * Math.min(1, delta * 12);
+        } else {
+          player.x += direction * player.speed * delta;
+        }
+        player.x = Math.max(player.radius + 4, Math.min(width - player.radius - 4, player.x));
+
+        for (let index = objects.length - 1; index >= 0; index--) {
+          const object = objects[index];
+          object.y += object.speed * delta;
+          object.rotation += object.spin * delta;
+          const dx = player.x - object.x;
+          const dy = player.y - object.y;
+          if (dx * dx + dy * dy < (player.radius + object.radius * 0.78) ** 2) {
+            if (object.type === "star") {
+              score += 10;
+              burst(object.x, object.y, "#ffe68a");
+            } else if (invulnerable <= 0) {
+              lives--;
+              invulnerable = 1.15;
+              burst(object.x, object.y, "#ff759e");
+              if (lives <= 0) {
+                objects.splice(index, 1);
+                updateHud();
+                finishGame();
+                return;
+              }
+            }
+            objects.splice(index, 1);
+            updateHud();
+          } else if (object.y - object.radius > height) {
+            objects.splice(index, 1);
+          }
+        }
+
+        particles = particles.filter(particle => {
+          particle.x += particle.vx * delta;
+          particle.y += particle.vy * delta;
+          particle.life -= delta;
+          return particle.life > 0;
+        });
+      }
+
+      function drawBackground() {
+        const gradient = ctx.createLinearGradient(0, 0, 0, height);
+        gradient.addColorStop(0, "#111733");
+        gradient.addColorStop(1, "#0b1024");
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, width, height);
+
+        for (const star of stars) {
+          const twinkle = 0.7 + Math.sin(elapsed * 1.8 + star.x) * 0.3;
+          ctx.globalAlpha = star.alpha * twinkle;
+          ctx.fillStyle = "#d9dcff";
+          ctx.beginPath();
+          ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.strokeStyle = "rgba(133, 145, 210, 0.055)";
+        ctx.lineWidth = 1;
+        for (let y = 50; y < height; y += 50) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(width, y);
+          ctx.stroke();
+        }
+      }
+
+      function drawStar(x, y, radius, rotation) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rotation);
+        ctx.shadowColor = "#ffe68a";
+        ctx.shadowBlur = 20;
+        ctx.fillStyle = "#ffe68a";
+        ctx.beginPath();
+        for (let point = 0; point < 10; point++) {
+          const r = point % 2 === 0 ? radius : radius * 0.43;
+          const angle = -Math.PI / 2 + point * Math.PI / 5;
+          ctx.lineTo(Math.cos(angle) * r, Math.sin(angle) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawMeteor(object) {
+        ctx.save();
+        ctx.translate(object.x, object.y);
+        ctx.rotate(object.rotation);
+        ctx.shadowColor = "rgba(255, 117, 158, 0.35)";
+        ctx.shadowBlur = 12;
+        const gradient = ctx.createRadialGradient(-5, -6, 2, 0, 0, object.radius);
+        gradient.addColorStop(0, "#ffbd98");
+        gradient.addColorStop(0.42, "#e77986");
+        gradient.addColorStop(1, "#78436f");
+        ctx.fillStyle = gradient;
+        ctx.beginPath();
+        for (let point = 0; point < 9; point++) {
+          const angle = point * Math.PI * 2 / 9;
+          const unevenRadius = object.radius * (0.83 + Math.sin(point * 4.7) * 0.12);
+          ctx.lineTo(Math.cos(angle) * unevenRadius, Math.sin(angle) * unevenRadius);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawPlayer() {
+        if (invulnerable > 0 && Math.floor(invulnerable * 12) % 2 === 0) return;
+        ctx.save();
+        ctx.translate(player.x, player.y);
+        ctx.shadowColor = "#8c8aff";
+        ctx.shadowBlur = 22;
+        ctx.fillStyle = "#9c93ff";
+        ctx.beginPath();
+        ctx.moveTo(0, -22);
+        ctx.lineTo(17, 16);
+        ctx.lineTo(0, 10);
+        ctx.lineTo(-17, 16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#e7e5ff";
+        ctx.beginPath();
+        ctx.moveTo(0, -12);
+        ctx.lineTo(6, 7);
+        ctx.lineTo(-6, 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#ffb87d";
+        ctx.beginPath();
+        ctx.moveTo(-5, 16);
+        ctx.lineTo(0, 27 + Math.random() * 6);
+        ctx.lineTo(5, 16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function draw() {
+        drawBackground();
+        for (const object of objects) {
+          if (object.type === "star") drawStar(object.x, object.y, object.radius, object.rotation);
+          else drawMeteor(object);
+        }
+        for (const particle of particles) {
+          ctx.globalAlpha = Math.min(1, particle.life * 2);
+          ctx.fillStyle = particle.color;
+          ctx.beginPath();
+          ctx.arc(particle.x, particle.y, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        drawPlayer();
+      }
+
+      function frame(time) {
+        const delta = Math.min((time - lastTime) / 1000 || 0, 0.04);
+        lastTime = time;
+        if (mode === "playing") update(delta);
+        draw();
+        requestAnimationFrame(frame);
+      }
+
+      function pointerPosition(event) {
+        const bounds = canvas.getBoundingClientRect();
+        pointerX = (event.clientX - bounds.left) * width / bounds.width;
+      }
+
+      startButton.addEventListener("click", () => {
+        if (mode === "paused") setPaused(false);
+        else startGame();
+      });
+
+      pauseButton.addEventListener("click", () => {
+        if (mode === "playing") setPaused(true);
+        else if (mode === "paused") setPaused(false);
+      });
+
+      window.addEventListener("keydown", event => {
+        if (["ArrowLeft", "ArrowRight", " "].includes(event.key)) event.preventDefault();
+        keys.add(event.key);
+        if ((event.key === "p" || event.key === "P") && (mode === "playing" || mode === "paused")) {
+          setPaused(mode === "playing");
+        }
+        if (event.key === "Enter" && (mode === "ready" || mode === "over")) startGame();
+      });
+
+      window.addEventListener("keyup", event => keys.delete(event.key));
+      window.addEventListener("blur", () => {
+        keys.clear();
+        if (mode === "playing") setPaused(true);
+      });
+      canvas.addEventListener("pointerdown", event => {
+        pointerPosition(event);
+        canvas.setPointerCapture(event.pointerId);
+      });
+      canvas.addEventListener("pointermove", event => {
+        if (event.buttons > 0) pointerPosition(event);
+      });
+      canvas.addEventListener("pointerup", () => { pointerX = null; });
+      canvas.addEventListener("pointercancel", () => { pointerX = null; });
+
+      updateHud();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
